@@ -1,93 +1,432 @@
-# itblog
+# KhaiAI (kenkai.vn) - WordPress Development Setup
 
+A Vietnamese-language platform focused on **Tech**, **Courses**, and **AI**. Built with WordPress and Composer for modern dependency management.
 
+KhaiAI delivers high-quality content across three core pillars:
+- **Tech**: Technology insights and industry developments
+- **Courses**: Educational content and learning resources
+- **AI**: Artificial intelligence news, tutorials, and applications
 
-## Getting started
+## Prerequisites
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+Before you begin, ensure you have the following installed on your Linux system:
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+- **PHP**: Version 8.1 or higher
+- **MySQL**: Version 5.7 or higher / MariaDB 10.3 or higher
+- **Composer**: Version 2.0 or higher
+- **Nginx**: Latest stable version
+- **Git**: For version control
 
-## Add your files
+### Install Prerequisites on Ubuntu/Debian
 
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/ee/gitlab-basics/add-file.html#add-a-file-using-the-command-line) or push an existing Git repository with the following command:
+```bash
+sudo apt update
+sudo apt install -y php8.1 php8.1-fpm php8.1-mysql php8.1-xml php8.1-mbstring php8.1-curl php8.1-zip php8.1-gd php8.1-imagick
+sudo apt install -y nginx mysql-server composer git
+```
+
+## Dependencies
+
+This project uses the following key dependencies (managed via Composer):
+
+- **johnpbloch/wordpress**: WordPress core
+- **wpackagist-plugin/integrate-ga4-google-analytics**: GA4 integration
+- **wpackagist-plugin/duracelltomi-google-tag-manager**: Google Tag Manager
+- **hoangpv/wordpress-youtube-downloader**: YouTube downloader plugin
+- **wpackagist-plugin/contact-form-7**: Contact Form 7
+
+## Project Setup Instructions
+
+### 1. Clone the Repository
+
+```bash
+git clone https://gitlab.com/getkenka/itblog.git
+cd itblog
+```
+
+> **Note**: The repository name is `itblog` but the project is branded as **KhaiAI** (kenkai.vn).
+
+### 2. Install Dependencies
+
+```bash
+composer install
+```
+
+This will install WordPress core and all required plugins into the `wordpress/` directory.
+
+### 3. Create Database
+
+Log into MySQL and create a database for the project:
+
+```bash
+sudo mysql -u root -p
+```
+
+Then run:
+
+```sql
+CREATE DATABASE khaiai CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'khaiai_user'@'localhost' IDENTIFIED BY 'your_secure_password';
+GRANT ALL PRIVILEGES ON khaiai.* TO 'khaiai_user'@'localhost';
+FLUSH PRIVILEGES;
+EXIT;
+```
+
+### 4. Configure WordPress
+
+Copy the sample configuration file and edit it:
+
+```bash
+cp wordpress/wp-config-sample.php wordpress/wp-config.php
+nano wordpress/wp-config.php
+```
+
+Update the following database settings:
+
+```php
+define( 'DB_NAME', 'khaiai' );
+define( 'DB_USER', 'khaiai_user' );
+define( 'DB_PASSWORD', 'your_secure_password' );
+define( 'DB_HOST', 'localhost' );
+```
+
+Generate unique authentication keys and salts from [WordPress Salt Generator](https://api.wordpress.org/secret-key/1.1/salt/) and replace the placeholder values in `wp-config.php`.
+
+### 5. Set File Permissions
+
+```bash
+sudo chown -R www-data:www-data wordpress/
+sudo chmod -R 755 wordpress/
+```
+
+## Nginx Configuration
+
+### 1. Create Nginx Server Block
+
+Create a new Nginx configuration file:
+
+```bash
+sudo nano /etc/nginx/sites-available/khaiai.local
+```
+
+Add the following configuration (for local development without SSL):
+
+```nginx
+server {
+    listen 80;
+    server_name khaiai.local www.khaiai.local;
+
+    root /var/www/itblog/wordpress;
+    index index.php index.html index.htm;
+
+    # WordPress permalinks
+    location / {
+        try_files $uri $uri/ /index.php?$args;
+    }
+
+    # PHP processing
+    location ~ \.php$ {
+        include snippets/fastcgi-php.conf;
+        fastcgi_pass unix:/var/run/php/php8.1-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        include fastcgi_params;
+    }
+
+    # Static file caching
+    location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|webp|woff|woff2|ttf|eot)$ {
+        expires max;
+        log_not_found off;
+        access_log off;
+    }
+
+    # Favicon
+    location = /favicon.ico {
+        log_not_found off;
+        access_log off;
+    }
+
+    # Robots.txt
+    location = /robots.txt {
+        allow all;
+        log_not_found off;
+        access_log off;
+    }
+
+    # Error pages
+    error_page 404 /404.html;
+    error_page 500 502 503 504 /50x.html;
+
+    # Deny access to .htaccess files
+    location ~ /\.ht {
+        deny all;
+    }
+
+    # Deny access to hidden files
+    location ~ /\. {
+        deny all;
+    }
+}
+```
+
+### 2. Enable the Site
+
+```bash
+sudo ln -s /etc/nginx/sites-available/khaiai.local /etc/nginx/sites-enabled/
+```
+
+### 3. Add Local Domain to /etc/hosts
+
+```bash
+sudo nano /etc/hosts
+```
+
+Add this line:
 
 ```
-cd existing_repo
-git remote add origin https://gitlab.com/getkenka/itblog.git
-git branch -M main
-git push -uf origin main
+127.0.0.1    khaiai.local www.khaiai.local
 ```
 
-## Integrate with your tools
+### 4. Test and Restart Nginx
 
-- [ ] [Set up project integrations](https://gitlab.com/getkenka/itblog/-/settings/integrations)
+```bash
+sudo nginx -t
+sudo systemctl restart nginx
+sudo systemctl restart php8.1-fpm
+```
 
-## Collaborate with your team
+## HTTPS Setup on Linux Localhost
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/ee/user/project/merge_requests/merge_when_pipeline_succeeds.html)
+For local HTTPS development, use `mkcert` to generate trusted SSL certificates.
 
-## Test and Deploy
+### 1. Install mkcert
 
-Use the built-in continuous integration in GitLab.
+```bash
+# Install mkcert
+sudo apt install libnss3-tools
+wget https://github.com/FiloSottile/mkcert/releases/download/v1.4.4/mkcert-v1.4.4-linux-amd64
+chmod +x mkcert-v1.4.4-linux-amd64
+sudo mv mkcert-v1.4.4-linux-amd64 /usr/local/bin/mkcert
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/index.html)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+# Create local CA
+mkcert -install
+```
 
-***
+### 2. Generate SSL Certificates
 
-# Editing this README
+```bash
+# Create directory for certificates
+sudo mkdir -p /etc/nginx/ssl
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+# Generate certificates for your local domain
+cd /etc/nginx/ssl
+sudo mkcert khaiai.local www.khaiai.local localhost 127.0.0.1 ::1
 
-## Suggestions for a good README
+# Rename files for clarity
+sudo mv khaiai.local+4.pem khaiai.local.pem
+sudo mv khaiai.local+4-key.pem khaiai.local-key.pem
+```
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+### 3. Update Nginx Configuration for HTTPS
 
-## Name
-Choose a self-explaining name for your project.
+Edit your Nginx configuration:
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+```bash
+sudo nano /etc/nginx/sites-available/khaiai.local
+```
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+Update to include SSL:
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+```nginx
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name khaiai.local www.khaiai.local;
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+    # SSL Configuration
+    ssl_certificate /etc/nginx/ssl/khaiai.local.pem;
+    ssl_certificate_key /etc/nginx/ssl/khaiai.local-key.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers on;
+    ssl_ciphers HIGH:!aNULL:!MD5;
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+    root /var/www/itblog/wordpress;
+    index index.php index.html index.htm;
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+    # WordPress permalinks
+    location / {
+        try_files $uri $uri/ /index.php?$args;
+    }
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+    # PHP processing
+    location ~ \.php$ {
+        include snippets/fastcgi-php.conf;
+        fastcgi_pass unix:/var/run/php/php8.1-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        include fastcgi_params;
+        fastcgi_param HTTPS on;
+    }
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+    # Static file caching
+    location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|webp|woff|woff2|ttf|eot)$ {
+        expires max;
+        log_not_found off;
+        access_log off;
+    }
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+    # Favicon
+    location = /favicon.ico {
+        log_not_found off;
+        access_log off;
+    }
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+    # Robots.txt
+    location = /robots.txt {
+        allow all;
+        log_not_found off;
+        access_log off;
+    }
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+    # Error pages
+    error_page 404 /404.html;
+    error_page 500 502 503 504 /50x.html;
+
+    # Deny access to hidden files
+    location ~ /\. {
+        deny all;
+    }
+}
+
+# HTTP to HTTPS redirect
+server {
+    listen 80;
+    listen [::]:80;
+    server_name khaiai.local www.khaiai.local;
+    return 301 https://$host$request_uri;
+}
+```
+
+### 4. Restart Nginx
+
+```bash
+sudo nginx -t
+sudo systemctl restart nginx
+```
+
+### 5. Verify HTTPS
+
+Open your browser and navigate to:
+
+```
+https://khaiai.local
+```
+
+You should see a secure connection with no certificate warnings.
+
+## WordPress Installation
+
+Once your server is running, complete the WordPress installation:
+
+1. Open your browser and navigate to `https://khaiai.local`
+2. Follow the WordPress installation wizard:
+   - Choose language: Vietnamese or English
+   - Set site title
+   - Create admin username and password
+   - Enter admin email
+3. Click "Install WordPress"
+4. Log in to the WordPress admin panel at `https://khaiai.local/wp-admin`
+
+## Troubleshooting
+
+### Permission Issues
+
+If you encounter permission errors:
+
+```bash
+sudo chown -R www-data:www-data /var/www/itblog/wordpress/
+sudo chmod -R 755 /var/www/itblog/wordpress/
+sudo chmod -R 775 /var/www/itblog/wordpress/wp-content/
+```
+
+### Nginx Not Starting
+
+Check for syntax errors:
+
+```bash
+sudo nginx -t
+```
+
+View error logs:
+
+```bash
+sudo tail -f /var/log/nginx/error.log
+```
+
+### PHP-FPM Issues
+
+Check PHP-FPM status:
+
+```bash
+sudo systemctl status php8.1-fpm
+```
+
+View PHP-FPM logs:
+
+```bash
+sudo tail -f /var/log/php8.1-fpm.log
+```
+
+### Database Connection Errors
+
+Verify MySQL is running:
+
+```bash
+sudo systemctl status mysql
+```
+
+Test database connection:
+
+```bash
+mysql -u khaiai_user -p khaiai
+```
+
+## Production Deployment
+
+For production deployment (like the kenkai.vn example), use Let's Encrypt for SSL certificates:
+
+```bash
+sudo apt install certbot python3-certbot-nginx
+sudo certbot --nginx -d yourdomain.com -d www.yourdomain.com
+```
+
+Certbot will automatically configure Nginx with SSL certificates and set up auto-renewal.
+
+## Additional Tools
+
+### WP-CLI
+
+The project includes WP-CLI for command-line WordPress management:
+
+```bash
+php wp-cli.phar --info
+```
+
+Example commands:
+
+```bash
+# Update WordPress core
+php wp-cli.phar core update
+
+# Install a plugin
+php wp-cli.phar plugin install <plugin-name> --activate
+
+# Clear cache
+php wp-cli.phar cache flush
+```
 
 ## License
-For open source projects, say how it is licensed.
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+MIT License - See composer.json for details
+
+## Support
+
+For issues and questions, please contact the development team or create an issue in the GitLab repository.
